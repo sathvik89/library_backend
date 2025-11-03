@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Users {
+  userID      Int     @id @default(autoincrement())
+  userName    String  @unique
+  email       String  @unique
+  phone       Int
+  rollNo      Int
+  role        Int     @default(1)
+  authDetails String?
+}
+
+enum Genre {
+  FICTION
+  NON_FICTION
+  MYSTERY
+  THRILLER
+  FANTASY
+  SCIENCE_FICTION
+  ROMANCE
+  HISTORICAL
+  HORROR
+  BIOGRAPHY
+  SELF_HELP
+  POETRY
+  DRAMA
+  ADVENTURE
+  CRIME
+  YOUNG_ADULT
+  CHILDREN
+  CLASSICS
+  DYSTOPIAN
+  MEMOIR
+}
+
+
+model BookCatalog{
+  id Int @id @default(autoincrement())
+  title String
+  authorName String 
+  Publisher String ?
+  genre Genre
+  description String ?
+  coverImg String ?
+  ebookLink String ?
+  totalCopies Int
+  availableCopies Int
+}
+
+model BookCopies {
+  bookCopyid Int @id @default(autoincrement())
+  catalog_id (link to Books)
+Barcode/QR Code
+Shelf/Location
+Status (Available / Loaned / Damaged / Lost)
+
+}
