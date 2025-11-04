@@ -2,11 +2,13 @@ const bcrypt = require("bcrypt");
 const prisma = require("../utils/dbConfig");
 
 async function registerUser(req, res) {
-    console.log("IN controller");
+  console.log("IN controller");
   try {
-    const { userName, email, password, phone, rollNo, role } = req.body;
+    const { username, email, password, phone, rollNo, role } = req.body;
 
-    let existingUser = await prisma.users.findUnique({ where: { userName } });
+    let existingUser = await prisma.users.findUnique({
+      where: { userName: username },
+    });
     let existingEmail = await prisma.users.findUnique({ where: { email } });
 
     if (existingUser) {
@@ -18,7 +20,7 @@ async function registerUser(req, res) {
     const hash = await bcrypt.hash(password, 10);
     const newUser = await prisma.users.create({
       data: {
-        userName,
+        userName: username,
         email,
         passwordHash: hash,
         phone,
