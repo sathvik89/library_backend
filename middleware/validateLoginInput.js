@@ -1,9 +1,9 @@
 const prisma = require("../utils/dbConfig");
 
 async function validateLoginInput(req, res, next) {
-  const { userName, email, password } = req.body;
+  const { username, email, password } = req.body;
 
-  if (!userName && !email) {
+  if (!username && !email) {
     return res
       .status(400)
       .json({ message: "Please provide username or email." });
@@ -14,8 +14,8 @@ async function validateLoginInput(req, res, next) {
 
   try {
     let user;
-    if (userName) {
-      user = await prisma.users.findUnique({ where: { userName } });
+    if (username) {
+      user = await prisma.users.findUnique({ where: { userName: username } });
     } else if (email) {
       user = await prisma.users.findUnique({ where: { email } });
     }

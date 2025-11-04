@@ -3,7 +3,6 @@ generator client {
   output   = "./generated"
 }
 
-
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
@@ -81,15 +80,14 @@ enum NotificationType {
 }
 
 model Users {
-  userID      Int     @id @default(autoincrement())
-  userName    String  @unique
-  email       String  @unique
+  userID       Int     @id @default(autoincrement())
+  userName     String  @unique
+  email        String  @unique
   passwordHash String
-  phone       String?
-  rollNo      Int?
-  role        Role    @default(STUDENT)
-  authDetails String?
-
+  phone        String?
+  rollNo       BigInt?
+  role         Role    @default(STUDENT)
+  authDetails  String?
 
   loans         Loans[]
   reservations  Reservations[]
