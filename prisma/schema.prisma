@@ -1,20 +1,18 @@
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
+  output   = "./generated"
 }
+
 
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
-model Users {
-  userID      Int     @id @default(autoincrement())
-  userName    String  @unique
-  email       String  @unique
-  phone       Int
-  rollNo      Int
-  role        Int     @default(1)
-  authDetails String?
+enum Role {
+  STUDENT
+  LIBRARIAN
+  ADMIN
 }
 
 enum Genre {
@@ -36,29 +34,231 @@ enum Genre {
   YOUNG_ADULT
   CHILDREN
   CLASSICS
-  DYSTOPIAN
-  MEMOIR
 }
 
+enum CopyStatus {
+  AVAILABLE
+  LOANED
+  DAMAGED
+  LOST
+}
 
-model BookCatalog{
-  id Int @id @default(autoincrement())
-  title String
-  authorName String 
-  Publisher String ?
-  genre Genre
-  description String ?
-  coverImg String ?
-  ebookLink String ?
-  totalCopies Int
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+}
+
+enum ReservationStatus {
+  ACTIVE
+  FULFILLED
+  CANCELLED
+}
+
+enum BookingStatus {
+  BOOKED
+  CHECKED_IN
+  AUTO_RELEASED
+  CANCELLED
+}
+
+enum FeedbackStatus {
+  PENDING
+  REVIEWED
+  CLOSED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum NotificationType {
+  DUE_REMINDER
+  BOOKING_REMINDER
+  ANNOUNCEMENT
+}
+
+model Users {
+  userID      Int     @id @default(autoincrement())
+  userName    String  @unique
+  email       String  @unique
+  phone       String?
+  rollNo      Int?
+  role        Role    @default(STUDENT)
+  authDetails String?
+
+  loans         Loans[]
+  reservations  Reservations[]
+  seatBookings  SeatBookings[]
+  cabinBookings CabinBookings[]
+  userFeedback  UserFeedback[]
+  helpTickets   HelpTickets[]
+  notifications Notifications[]
+  // refreshTokens RefreshTokens[]
+}
+
+model BookCatalog {
+  id              Int     @id @default(autoincrement())
+  title           String
+  authorName      String
+  publisher       String?
+  genre           Genre
+  description     String?
+  coverImg        String?
+  ebookLink       String?
+  totalCopies     Int
   availableCopies Int
+
+  bookCopies   BookCopies[]
+  reservations Reservations[]
 }
 
 model BookCopies {
-  bookCopyid Int @id @default(autoincrement())
-  catalog_id (link to Books)
-Barcode/QR Code
-Shelf/Location
-Status (Available / Loaned / Damaged / Lost)
+  bookCopyID Int        @id @default(autoincrement())
+  catalogId  Int
+  barcode    String?    @unique
+  shelf      String
+  status     CopyStatus @default(AVAILABLE)
 
+  catalog BookCatalog @relation(fields: [catalogId], references: [id])
+  loans   Loans[]
 }
+
+model Loans {
+  loanID     Int        @id @default(autoincrement())
+  userID     Int
+  bookCopyID Int
+  issueDate  DateTime
+  dueDate    DateTime
+  fine       Float?     @default(0)
+  status     LoanStatus @default(ACTIVE)
+
+  user     Users      @relation(fields: [userID], references: [userID])
+  bookCopy BookCopies @relation(fields: [bookCopyID], references: [bookCopyID])
+}
+
+model Reservations {
+  reservationID Int               @id @default(autoincrement())
+  bookID        Int
+  userID        Int
+  queuePosition Int
+  status        ReservationStatus @default(ACTIVE)
+  isActive      Boolean           @default(true)
+
+  user    Users       @relation(fields: [userID], references: [userID])
+  catalog BookCatalog @relation(fields: [bookID], references: [id])
+}
+
+model Seats {
+  seatID   Int     @id @default(autoincrement())
+  label    String
+  location String
+  type     String
+  isActive Boolean @default(true)
+
+  seatBookings SeatBookings[]
+}
+
+model SeatBookings {
+  bookingID Int           @id @default(autoincrement())
+  userID    Int
+  seatID    Int
+  startTime DateTime
+  endTime   DateTime
+  status    BookingStatus @default(BOOKED)
+  qrCheckIn Boolean       @default(false)
+
+  user Users @relation(fields: [userID], references: [userID])
+  seat Seats @relation(fields: [seatID], references: [seatID])
+}
+
+model Cabins {
+  cabinID  Int     @id @default(autoincrement())
+  name     String
+  location String
+  capacity Int
+  isActive Boolean @default(true)
+
+  cabinBookings CabinBookings[]
+}
+
+model CabinBookings {
+  bookingID Int           @id @default(autoincrement())
+  cabinID   Int
+  userID    Int
+  startTime DateTime
+  endTime   DateTime
+  status    BookingStatus @default(BOOKED)
+
+  user  Users  @relation(fields: [userID], references: [userID])
+  cabin Cabins @relation(fields: [cabinID], references: [cabinID])
+}
+
+model Announcements {
+  announcementID Int      @id @default(autoincrement())
+  title          String
+  content        String
+  createdBy      Int
+  startDate      DateTime
+  endDate        DateTime
+  pinned         Boolean  @default(false)
+}
+
+model LibraryRules {
+  ruleID    Int     @id @default(autoincrement())
+  content   String
+  versionNo Int
+  isActive  Boolean @default(true)
+}
+
+model LibraryTimings {
+  timingID  Int      @id @default(autoincrement())
+  dayOfWeek String
+  openTime  DateTime
+  closeTime DateTime
+}
+
+model UserFeedback {
+  feedbackID Int            @id @default(autoincrement())
+  userID     Int
+  subject    String
+  message    String
+  rating     Int
+  status     FeedbackStatus @default(PENDING)
+
+  user Users @relation(fields: [userID], references: [userID])
+}
+
+model HelpTickets {
+  ticketID          Int          @id @default(autoincrement())
+  userID            Int
+  subject           String
+  message           String
+  status            TicketStatus @default(OPEN)
+  priority          Int
+  assignedLibrarian Int?
+
+  user Users @relation(fields: [userID], references: [userID])
+}
+
+model Notifications {
+  notificationID Int              @id @default(autoincrement())
+  userID         Int
+  type           NotificationType
+  messagePayload String
+  scheduledTime  DateTime
+  isRead         Boolean          @default(false)
+
+  user Users @relation(fields: [userID], references: [userID])
+}
+
+// model RefreshTokens {
+//   tokenID    Int      @id @default(autoincrement())
+//   userID     Int
+//   tokenValue String
+//   expiry     DateTime
+
+//   user Users @relation(fields: [userID], references: [userID])
+// }
