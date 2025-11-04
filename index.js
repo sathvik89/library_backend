@@ -1,11 +1,14 @@
+const dotenv = require("dotenv");
+dotenv.config();
 const express = require("express");
+const authRoutes = require("./routes/authRoutes");
+
 const app = express();
 
 app.use(express.json());
 
-app.use('/auth',authenticate,registerRoute)
+app.use("/auth", authRoutes);
 
-
-
-
-app.listen(3000, () => console.log("Server Started 🔥"));
+app.listen(3000, () => {
+  console.log("Server Started on port 3000 🔥");
+});

@@ -84,10 +84,12 @@ model Users {
   userID      Int     @id @default(autoincrement())
   userName    String  @unique
   email       String  @unique
+  passwordHash String
   phone       String?
   rollNo      Int?
   role        Role    @default(STUDENT)
   authDetails String?
+
 
   loans         Loans[]
   reservations  Reservations[]
