@@ -10,6 +10,7 @@ app.use(
     origin: [
       "http://localhost:5173",
       "https://library-space-rishihood-git-main-sathvik89s-projects.vercel.app",
+      "https://library-space-rishihood.vercel.app"
     ], // your frontend origin
     credentials: true, // if you send credentials/cookies with requests
   })
