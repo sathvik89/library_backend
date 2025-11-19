@@ -6,15 +6,15 @@ const jwt = require("jsonwebtoken");
 async function loginUser(req, res) {
   try {
     const { password } = req.body;
-    const user = req.user; //from middleware
+    const user = req.user;
 
-    const passwordValid = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordValid) {
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
       return res.status(400).json({ message: "Incorrect password." });
     }
 
     const token = jwt.sign(
-      { userID: user.userID, role: user.role },
+      { userID: user.userID, role: user.role, userName: user.userName },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
@@ -22,12 +22,13 @@ async function loginUser(req, res) {
     return res.status(200).json({
       message: `Login successful! Welcome ${user.userName}`,
       token,
+      username:user.userName,
       userID: user.userID,
       email: user.email,
       role: user.role,
     });
-  } catch (error) {
-    console.log(error);
+  } catch (err) {
+    console.log(err);
     return res.status(500).send("Login error. Please try again.");
   }
 }
