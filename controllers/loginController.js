@@ -8,7 +8,8 @@ async function loginUser(req, res) {
     const { password } = req.body;
     const user = req.user;
 
-    const valid = await bcrypt.compare(password, user.passwordHash);
+    const passwordString = String(password);
+    const valid = await bcrypt.compare(passwordString, user.passwordHash);
     if (!valid) {
       return res.status(400).json({ message: "Incorrect password." });
     }
