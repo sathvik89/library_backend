@@ -1,17 +1,42 @@
 const prisma = require("../utils/dbConfig");
 
-/**
- * GET /books
- * Query params:
- *  page, limit
- *  search (title/author)
- *  genre (enum)
- *  availability ("available" | "unavailable")
- *  sortBy (e.g., "title_asc", "available_desc")
- */
+const SORTABLE_FIELDS = new Set([
+  "title",
+  "authorName",
+  "availableCopies",
+  "totalCopies",
+  "id",
+]);
+// multiple ordering by fields
+function buildOrderBy(sortByRaw = "", sortFieldRaw = "", sortOrderRaw = "") {
+  const input =
+    sortByRaw ||
+    (sortFieldRaw ? `${sortFieldRaw}_${sortOrderRaw || "asc"}` : "");
+  if (!input) return { title: "asc" };
+
+  const parts = input
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+
+  const order = [];
+
+  for (const token of parts) {
+    const [field, dirRaw] = token.split("_").map((v) => v.trim());
+    let dir = dirRaw?.toLowerCase() || "asc";
+
+    if (!SORTABLE_FIELDS.has(field)) continue;
+    if (dir !== "asc" && dir !== "desc") dir = "asc";
+
+    order.push({ [field]: dir });
+  }
+
+  if (order.length === 0) return { title: "asc" };
+  return order.length === 1 ? order[0] : order;
+}
+
 async function getAllBooks(req, res) {
   try {
-    // filters
     const {
       page = 1,
       limit = 10,
@@ -19,40 +44,33 @@ async function getAllBooks(req, res) {
       genre,
       availability,
       sortBy,
+      sort: sortField,
+      order: sortOrder,
     } = req.query;
 
     const pageNum = Math.max(1, Number(page) || 1);
-    const limitNum = Math.min(100, Math.max(1, Number(limit) || 10)); // limit 1–100
+    const limitNum = Math.min(100, Math.max(1, Number(limit) || 10));
 
     const where = {};
-    if (search.trim()) {
+    const q = typeof search === "string" ? search.trim() : "";
+
+    if (q) {
       where.OR = [
-        { title: { contains: search.trim(), mode: "insensitive" } },
-        { authorName: { contains: search.trim(), mode: "insensitive" } },
+        { title: { contains: q, mode: "insensitive" } },
+        { authorName: { contains: q, mode: "insensitive" } },
       ];
     }
 
-    if (genre) {
-      where.genre = genre;
-    }
+    if (genre) where.genre = genre;
+
     if (availability === "available") {
       where.availableCopies = { gt: 0 };
     } else if (availability === "unavailable") {
       where.availableCopies = 0;
     }
 
-    const SORT_MAP = {
-      title_asc: { title: "asc" },
-      title_desc: { title: "desc" },
-      author_asc: { authorName: "asc" },
-      author_desc: { authorName: "desc" },
-      available_asc: { availableCopies: "asc" },
-      available_desc: { availableCopies: "desc" },
-    };
+    const orderBy = buildOrderBy(sortBy, sortField, sortOrder);
 
-    const orderBy = SORT_MAP[sortBy] || { title: "asc" };
-
-    // total books
     const total = await prisma.bookCatalog.count({ where });
 
     const books = await prisma.bookCatalog.findMany({
@@ -82,7 +100,7 @@ async function getAllBooks(req, res) {
       data: books,
     });
   } catch (err) {
-    console.error("❌ Error in getAllBooks:", err);
+    console.error("Error in getAllBooks:", err);
     return res.status(500).json({
       success: false,
       message: "Failed to fetch books. Please try again later.",
@@ -91,9 +109,8 @@ async function getAllBooks(req, res) {
 }
 async function getBookById(req, res) {
   try {
-    const bookId = Number(req.params.bookId);
-
-    if (!Number.isInteger(bookId)) {
+    const id = Number(req.params.bookId);
+    if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
         success: false,
         message: "Invalid book ID.",
@@ -101,7 +118,7 @@ async function getBookById(req, res) {
     }
 
     const book = await prisma.bookCatalog.findUnique({
-      where: { id: bookId },
+      where: { id },
       include: {
         bookCopies: true,
         reservations: true,
@@ -117,7 +134,7 @@ async function getBookById(req, res) {
 
     return res.status(200).json({ success: true, data: book });
   } catch (err) {
-    console.error("❌ Error in getBookById:", err);
+    console.error("Error in getBookById:", err);
     return res.status(500).json({
       success: false,
       message: "Failed to fetch book details. Please try again.",
@@ -125,4 +142,7 @@ async function getBookById(req, res) {
   }
 }
 
-module.exports = { getAllBooks, getBookById };
+module.exports = {
+  getAllBooks,
+  getBookById,
+};
