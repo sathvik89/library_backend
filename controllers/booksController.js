@@ -107,6 +107,7 @@ async function getAllBooks(req, res) {
     });
   }
 }
+
 async function getBookById(req, res) {
   try {
     const id = Number(req.params.bookId);
@@ -142,7 +143,87 @@ async function getBookById(req, res) {
   }
 }
 
+async function addBook(req, res) {
+  try {
+    const {
+      title,
+      authorName,
+      publisher,
+      genre,
+      description,
+      coverImg,
+      ebookLink,
+      copies = [],
+    } = req.body;
+
+    if (!title || !authorName || !genre) {
+      return res.status(400).json({
+        success: false,
+        message: "Title, authorName and genre are required.",
+      });
+    }
+
+    if (!Array.isArray(copies) || copies.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "At least one copy must be provided.",
+      });
+    }
+
+    const duplicate = await prisma.bookCatalog.findFirst({
+      where: { title: { equals: title, mode: "insensitive" } },
+    });
+
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: "A book with this title already exists.",
+      });
+    }
+
+    const copiesData = copies.map((c) => ({
+      barcode: c.barcode || null,
+      shelf: c.shelf || "Unknown",
+      status: c.status || "AVAILABLE",
+    }));
+
+    const created = await prisma.bookCatalog.create({
+      data: {
+        title,
+        authorName,
+        publisher: publisher || null,
+        genre,
+        description: description || null,
+        coverImg: coverImg || null,
+        ebookLink: ebookLink || null,
+        totalCopies: copiesData.length,
+        availableCopies: copiesData.filter((c) => c.status === "AVAILABLE")
+          .length,
+        bookCopies: {
+          create: copiesData,
+        },
+      },
+      include: {
+        bookCopies: true,
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Book added successfully.",
+      data: created,
+    });
+  } catch (err) {
+    console.error("Error adding book:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Error adding book. Please try again.",
+    });
+  }
+}
+
 module.exports = {
   getAllBooks,
   getBookById,
+  addBook,
 };
