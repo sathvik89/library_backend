@@ -1,41 +1,44 @@
 const prisma = require("../utils/dbConfig");
 
-const SORTABLE_FIELDS = new Set([
-  "title",
-  "authorName",
-  "availableCopies",
-  "totalCopies",
-  "id",
-]);
-// multiple ordering by fields
-function buildOrderBy(sortByRaw = "", sortFieldRaw = "", sortOrderRaw = "") {
-  const input =
-    sortByRaw ||
-    (sortFieldRaw ? `${sortFieldRaw}_${sortOrderRaw || "asc"}` : "");
-  if (!input) return { title: "asc" };
+const SORT_FIELD_ALIASES = {
+  title: "title",
+  author: "authorName",
+  authorName: "authorName",
+  available: "availableCopies",
+  availableCopies: "availableCopies",
+  total: "totalCopies",
+  totalCopies: "totalCopies",
+  id: "id",
+};
 
-  const parts = input
+// builds orderBy only when user sends sorting
+function buildOrder(sortBy = "") {
+  if (!sortBy || typeof sortBy !== "string") return undefined;
+
+  const token = sortBy.trim();
+  const parts = token
     .split(",")
-    .map((v) => v.trim())
+    .map((t) => t.trim())
     .filter(Boolean);
-
   const order = [];
+  for (const p of parts) {
+    const [rawField, rawDir] = p.split("_").map((x) => x.trim());
+    const dir = (rawDir || "asc").toLowerCase();
+    if (dir !== "asc" && dir !== "desc") continue;
 
-  for (const token of parts) {
-    const [field, dirRaw] = token.split("_").map((v) => v.trim());
-    let dir = dirRaw?.toLowerCase() || "asc";
+    const mapped = SORT_FIELD_ALIASES[rawField];
+    if (!mapped) continue;
 
-    if (!SORTABLE_FIELDS.has(field)) continue;
-    if (dir !== "asc" && dir !== "desc") dir = "asc";
-
-    order.push({ [field]: dir });
+    order.push({ [mapped]: dir });
   }
 
-  if (order.length === 0) return { title: "asc" };
+  if (order.length === 0) return undefined;
   return order.length === 1 ? order[0] : order;
 }
 
 async function getAllBooks(req, res) {
+  console.log("getAllBooks query:", req.query);
+
   try {
     const {
       page = 1,
@@ -44,51 +47,41 @@ async function getAllBooks(req, res) {
       genre,
       availability,
       sortBy,
-      sort: sortField,
-      order: sortOrder,
     } = req.query;
 
     const pageNum = Math.max(1, Number(page) || 1);
     const limitNum = Math.min(100, Math.max(1, Number(limit) || 10));
 
     const where = {};
-    const q = typeof search === "string" ? search.trim() : "";
-
+    const q = search.trim();
     if (q) {
       where.OR = [
         { title: { contains: q, mode: "insensitive" } },
         { authorName: { contains: q, mode: "insensitive" } },
       ];
     }
-
-    if (genre) where.genre = genre;
+    if (genre) {
+      where.genre = genre;
+    }
 
     if (availability === "available") {
       where.availableCopies = { gt: 0 };
     } else if (availability === "unavailable") {
       where.availableCopies = 0;
     }
-
-    const orderBy = buildOrderBy(sortBy, sortField, sortOrder);
-
+    const orderBy = buildOrder(sortBy);
     const total = await prisma.bookCatalog.count({ where });
-
     const books = await prisma.bookCatalog.findMany({
       where,
       orderBy,
       skip: (pageNum - 1) * limitNum,
       take: limitNum,
       include: {
-        bookCopies: {
-          select: { barcode: true, shelf: true, status: true },
-          take: 10,
-        },
-        reservations: {
-          select: { reservationID: true, userID: true, status: true },
-          take: 5,
-        },
+        bookCopies: true,
+        reservations: true,
       },
     });
+
     return res.status(200).json({
       success: true,
       pagination: {
@@ -111,6 +104,7 @@ async function getAllBooks(req, res) {
 async function getBookById(req, res) {
   try {
     const id = Number(req.params.bookId);
+
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
         success: false,
@@ -166,15 +160,16 @@ async function addBook(req, res) {
     if (!Array.isArray(copies) || copies.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "At least one copy must be provided.",
+        message: "At least one book copy must be added.",
       });
     }
 
-    const duplicate = await prisma.bookCatalog.findFirst({
+    // duplicaate title check
+    const exists = await prisma.bookCatalog.findFirst({
       where: { title: { equals: title, mode: "insensitive" } },
     });
 
-    if (duplicate) {
+    if (exists) {
       return res.status(409).json({
         success: false,
         message: "A book with this title already exists.",
@@ -217,7 +212,7 @@ async function addBook(req, res) {
     console.error("Error adding book:", err);
     return res.status(500).json({
       success: false,
-      message: "Error adding book. Please try again.",
+      message: "Error adding the book. Please try again.",
     });
   }
 }
