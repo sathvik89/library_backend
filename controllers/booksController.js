@@ -325,9 +325,62 @@ async function updateBook(req, res) {
   }
 }
 
+async function deleteBook(req, res) {
+  try {
+    const Id = req.params.bookId;
+    const bookId = Number(Id);
+
+    if (isNaN(bookId) || bookId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid bookId.",
+      });
+    }
+
+    const existing = await prisma.bookCatalog.findUnique({
+      where: { id: bookId },
+      include: { reservations: true },
+    });
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Book not found.",
+      });
+    }
+
+    if (existing.reservations && existing.reservations.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Cannot delete this book because it has active reservations.",
+      });
+    }
+
+    await prisma.bookCopies.deleteMany({
+      where: { catalogId: bookId },
+    });
+    const deletedBook = await prisma.bookCatalog.delete({
+      where: { id: bookId },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Book "${deletedBook.title}" has been deleted successfully.`,
+      data: deletedBook,
+    });
+  } catch (err) {
+    console.error("Error deleting book:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete the book. Please try again later.",
+    });
+  }
+}
+
 module.exports = {
   getAllBooks,
   getBookById,
   addBook,
   updateBook,
+  deleteBook,
 };

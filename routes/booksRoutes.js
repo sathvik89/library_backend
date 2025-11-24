@@ -8,6 +8,7 @@ const {
   updateBook,
   getBookById,
   addBook,
+  deleteBook,
 } = require("../controllers/booksController");
 
 router.use(verifyToken);
@@ -16,5 +17,6 @@ router.get("/", getAllBooks);
 router.get("/:bookId", getBookById);
 router.post("/add", authorizeRole("LIBRARIAN", "ADMIN"), addBook);
 router.patch("/update/:bookId", updateBook);
+router.delete("/delete/:bookId", deleteBook);
 
 module.exports = router;
