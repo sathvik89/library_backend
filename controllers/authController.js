@@ -31,4 +31,3 @@ async function getCurrentUser(req, res) {
 }
 
 module.exports = { getCurrentUser };
-

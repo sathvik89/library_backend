@@ -16,6 +16,7 @@ function validateRegisterInput(req, res, next) {
       message: "password must be at least 8 chars.",
     });
   }
+
   //email check
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {

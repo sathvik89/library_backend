@@ -8,6 +8,8 @@ const librarianRoutes = require("./routes/librarianRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const booksRoutes = require("./routes/booksRoutes");
 const app = express();
+
+
 app.use(
   cors({
     origin: [
@@ -18,12 +20,16 @@ app.use(
     credentials: true,
   })
 );
+
+
 app.use(express.json());
 app.use("/auth", authRoutes);
 app.use("/admin", adminRoutes);
 app.use("/librarian", librarianRoutes);
 app.use("/student", studentRoutes);
 app.use("/books", booksRoutes);
+
+
 app.get("/", (req, res) => {
   return res.status(200).send("Backend is Running successfully");
 });

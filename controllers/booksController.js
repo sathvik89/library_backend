@@ -10,16 +10,16 @@ const SORT_FIELD_ALIASES = {
   totalCopies: "totalCopies",
   id: "id",
 };
-
-// builds orderBy only when user sends sorting
+// builds orderBy only when user sends sorting string
 function buildOrder(sortBy = "") {
   if (!sortBy || typeof sortBy !== "string") return undefined;
 
   const token = sortBy.trim();
   const parts = token
     .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
+    .map((i) => i.trim())
+    .filter((i) => i);
+  //filtering empty strings ""
   const order = [];
   for (const p of parts) {
     const [rawField, rawDir] = p.split("_").map((x) => x.trim());
@@ -37,7 +37,7 @@ function buildOrder(sortBy = "") {
 }
 
 async function getAllBooks(req, res) {
-  console.log("getAllBooks query:", req.query);
+  // console.log("getAllBooks query:", req.query);
 
   try {
     const {
@@ -105,7 +105,7 @@ async function getBookById(req, res) {
   try {
     const id = Number(req.params.bookId);
 
-    if (!Number.isInteger(id) || id <= 0) {
+    if (isNaN(id) || id <= 0) {
       return res.status(400).json({
         success: false,
         message: "Invalid book ID.",
@@ -217,8 +217,117 @@ async function addBook(req, res) {
   }
 }
 
+async function updateBook(req, res) {
+  try {
+    const rawId = req.params.bookId;
+    const bookId = Number(rawId);
+
+    if (isNaN(bookId) || bookId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid bookId.",
+      });
+    }
+
+    // fetch the book
+    const existing = await prisma.bookCatalog.findUnique({
+      where: { id: bookId },
+      include: { bookCopies: true },
+    });
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Book not found.",
+      });
+    }
+
+    const { data = {}, copies } = req.body;
+
+    const bookFields = {
+      title: data.title,
+      authorName: data.authorName,
+      publisher: data.publisher,
+      genre: data.genre,
+      description: data.description,
+      coverImg: data.coverImg,
+      ebookLink: data.ebookLink,
+    };
+    // if the field is undefined removing that thing
+    Object.keys(bookFields).forEach((key) => {
+      if (bookFields[key] === undefined) delete bookFields[key];
+    });
+
+    let updatedBook = await prisma.bookCatalog.update({
+      where: { id: bookId },
+      data: bookFields,
+    });
+
+    if (Array.isArray(copies)) {
+      for (const c of copies) {
+        if (c.bookCopyID) {
+          const copyId = Number(c.bookCopyID);
+
+          if (!isNaN(copyId)) {
+            await prisma.bookCopies.update({
+              where: { bookCopyID: copyId },
+              data: {
+                barcode: c.barcode !== undefined ? c.barcode : undefined,
+                shelf: c.shelf !== undefined ? c.shelf : undefined,
+                status: c.status !== undefined ? c.status : undefined,
+              },
+            });
+          }
+        } else {
+          // new copy
+          await prisma.bookCopies.create({
+            data: {
+              catalogId: bookId,
+              barcode: c.barcode || null,
+              shelf: c.shelf || "Unknown",
+              status: c.status || "AVAILABLE",
+            },
+          });
+        }
+      }
+    }
+    //recalculatiing total copies , available copies
+    const allCopies = await prisma.bookCopies.findMany({
+      where: { catalogId: bookId },
+    });
+
+    const totalCopies = allCopies.length;
+    const availableCopies = allCopies.filter(
+      (c) => c.status === "AVAILABLE"
+    ).length;
+
+    updatedBook = await prisma.bookCatalog.update({
+      where: { id: bookId },
+      data: {
+        totalCopies,
+        availableCopies,
+      },
+      include: { bookCopies: true },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Book updated successfully.",
+      data: updatedBook,
+    });
+  } catch (err) {
+    console.error("Error updating book:", err);
+    return res.status(500).json({
+      success: false,
+      message:
+        "Failed to update the book. Please try again later, the issue maybe duplicate barcode .",
+    });
+  }
+}
+
 module.exports = {
   getAllBooks,
   getBookById,
   addBook,
+  updateBook,
 };
