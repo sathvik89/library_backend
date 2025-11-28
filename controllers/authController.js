@@ -11,6 +11,8 @@ async function getCurrentUser(req, res) {
         userName: true,
         email: true,
         role: true,
+        phone: true,
+        rollNo: true,
       },
     });
 
@@ -22,6 +24,9 @@ async function getCurrentUser(req, res) {
       userID: user.userID,
       userName: user.userName,
       email: user.email,
+      role: user.role,
+      phone: user.phone,
+      rollNo: user.rollNo.toString(),
       role: user.role,
     });
   } catch (err) {

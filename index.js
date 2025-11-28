@@ -7,8 +7,8 @@ const adminRoutes = require("./routes/adminRoutes");
 const librarianRoutes = require("./routes/librarianRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const booksRoutes = require("./routes/booksRoutes");
+const userRoutes = require("./routes/userRoutes");
 const app = express();
-
 
 app.use(
   cors({
@@ -21,14 +21,13 @@ app.use(
   })
 );
 
-
 app.use(express.json());
 app.use("/auth", authRoutes);
-app.use("/admin", adminRoutes);
-app.use("/librarian", librarianRoutes);
-app.use("/student", studentRoutes);
+// app.use("/admin", adminRoutes);
+// app.use("/librarian", librarianRoutes);
+// app.use("/student", studentRoutes);
 app.use("/books", booksRoutes);
-
+app.use("/users", userRoutes);
 
 app.get("/", (req, res) => {
   return res.status(200).send("Backend is Running successfully");
