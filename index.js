@@ -8,6 +8,7 @@ const librarianRoutes = require("./routes/librarianRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const booksRoutes = require("./routes/booksRoutes");
 const userRoutes = require("./routes/userRoutes");
+const { reservationRoutes } = require("./routes/reservationRoutes");
 const app = express();
 
 app.use(
@@ -28,6 +29,7 @@ app.use("/auth", authRoutes);
 // app.use("/student", studentRoutes);
 app.use("/books", booksRoutes);
 app.use("/users", userRoutes);
+app.use("/reservations", reservationRoutes);
 
 app.get("/", (req, res) => {
   return res.status(200).send("Backend is Running successfully");
