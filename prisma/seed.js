@@ -24,6 +24,20 @@ function pickCopyStatus() {
 
 async function seed() {
   try {
+    // This script DELETES every row in every table before inserting.
+    // Refuse to run unless the caller explicitly opts in:
+    //   CONFIRM_WIPE=yes node prisma/seed.js
+    if (process.env.CONFIRM_WIPE !== "yes") {
+      console.error(
+        "\n⛔ Refusing to run: this seed wipes ALL data (books, copies, users' loans, bookings...).\n" +
+          "   The DATABASE_URL in .env points at the live database used by the deployed site.\n" +
+          "   If you really want to erase it and reseed, run:\n\n" +
+          "     CONFIRM_WIPE=yes node prisma/seed.js\n"
+      );
+      process.exitCode = 1;
+      return;
+    }
+
     console.log("\n🌱 Starting seed...");
 
     // 1) Clear existing data (order matters for FK)

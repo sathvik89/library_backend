@@ -7,3 +7,5 @@ node_modules
 /prisma/generated
 /prisma/seed.js
 
+
+.DS_Store

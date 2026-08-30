@@ -297,9 +297,14 @@ async function updateBook(req, res) {
     });
 
     const totalCopies = allCopies.length;
-    const availableCopies = allCopies.filter(
-      (c) => c.status === "AVAILABLE"
-    ).length;
+    const freeCopies = allCopies.filter((c) => c.status === "AVAILABLE").length;
+
+    // Active reservations already hold a copy each, so subtract them here too --
+    // otherwise this recalculation would undo the decrement made when reserving.
+    const heldByReservations = await prisma.reservations.count({
+      where: { bookID: bookId, isActive: true },
+    });
+    const availableCopies = Math.max(0, freeCopies - heldByReservations);
 
     updatedBook = await prisma.bookCatalog.update({
       where: { id: bookId },

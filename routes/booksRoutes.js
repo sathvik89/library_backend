@@ -16,7 +16,7 @@ router.use(verifyToken);
 router.get("/", getAllBooks);
 router.get("/:bookId", getBookById);
 router.post("/add", authorizeRole("LIBRARIAN", "ADMIN"), addBook);
-router.patch("/update/:bookId", updateBook);
-router.delete("/delete/:bookId", deleteBook);
+router.patch("/update/:bookId", authorizeRole("LIBRARIAN", "ADMIN"), updateBook);
+router.delete("/delete/:bookId", authorizeRole("LIBRARIAN", "ADMIN"), deleteBook);
 
 module.exports = router;

@@ -12,55 +12,66 @@ async function reserveBook(req, res) {
       });
     }
 
-    // Check if book exists
-    const book = await prisma.bookCatalog.findUnique({
-      where: { id: bookId },
+    const result = await prisma.$transaction(async (tx) => {
+      const book = await tx.bookCatalog.findUnique({ where: { id: bookId } });
+      if (!book) {
+        return { error: { code: 404, message: "Book not found." } };
+      }
+
+      // Check if user already reserved this book
+      const existingReservation = await tx.reservations.findFirst({
+        where: { bookID: bookId, userID: userId, isActive: true },
+      });
+
+      if (existingReservation) {
+        return {
+          error: { code: 409, message: "You have already reserved this book." },
+        };
+      }
+
+      // Claim a copy. The availableCopies > 0 guard runs inside the UPDATE,
+      // so two people reserving at once can never push the count below zero.
+      const claimed = await tx.bookCatalog.updateMany({
+        where: { id: bookId, availableCopies: { gt: 0 } },
+        data: { availableCopies: { decrement: 1 } },
+      });
+
+      const gotCopy = claimed.count === 1;
+
+      //queue position
+      const lastQueue = await tx.reservations.aggregate({
+        where: { bookID: bookId },
+        _max: { queuePosition: true },
+      });
+
+      const queuePosition = (lastQueue._max.queuePosition || 0) + 1;
+
+      const reservation = await tx.reservations.create({
+        data: {
+          bookID: bookId,
+          userID: userId,
+          queuePosition,
+          status: "ACTIVE",
+          isActive: true,
+        },
+      });
+
+      return { reservation, gotCopy };
     });
 
-    if (!book) {
-      return res.status(404).json({
+    if (result.error) {
+      return res.status(result.error.code).json({
         success: false,
-        message: "Book not found.",
+        message: result.error.message,
       });
     }
-
-    // Check if user already reserved this book
-    const existingReservation = await prisma.reservations.findFirst({
-      where: {
-        bookID: bookId,
-        userID: userId,
-        isActive: true,
-      },
-    });
-
-    if (existingReservation) {
-      return res.status(409).json({
-        success: false,
-        message: "You have already reserved this book.",
-      });
-    }
-    //queue position
-    const lastQueue = await prisma.reservations.aggregate({
-      where: { bookID: bookId },
-      _max: { queuePosition: true },
-    });
-
-    const queuePosition = (lastQueue._max.queuePosition || 0) + 1;
-
-    const reservation = await prisma.reservations.create({
-      data: {
-        bookID: bookId,
-        userID: userId,
-        queuePosition,
-        status: "ACTIVE",
-        isActive: true,
-      },
-    });
 
     return res.status(201).json({
       success: true,
-      message: "Book reserved successfully.",
-      data: reservation,
+      message: result.gotCopy
+        ? "Book reserved successfully."
+        : "No copies are free right now. You have been added to the waitlist.",
+      data: result.reservation,
     });
   } catch (error) {
     console.error("Reserve book error:", error);
