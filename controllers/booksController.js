@@ -46,6 +46,7 @@ async function getAllBooks(req, res) {
       search = "",
       genre,
       availability,
+      hasEbook,
       sortBy,
     } = req.query;
 
@@ -68,6 +69,11 @@ async function getAllBooks(req, res) {
       where.availableCopies = { gt: 0 };
     } else if (availability === "unavailable") {
       where.availableCopies = 0;
+    }
+
+    // Only titles that actually have an e-book link (used by the e-books shelf).
+    if (hasEbook === "true") {
+      where.ebookLink = { not: null };
     }
     const orderBy = buildOrder(sortBy);
     const total = await prisma.bookCatalog.count({ where });
