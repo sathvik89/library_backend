@@ -1,6 +1,6 @@
 function validateRegisterInput(req, res, next) {
-  console.log("IN registerMiddleWare");
-  const { username, email, password } = req.body;
+  const { username, email, password, rollNo, role } = req.body;
+
   if (!username || !email || !password) {
     return res
       .status(400)
@@ -22,6 +22,15 @@ function validateRegisterInput(req, res, next) {
   if (!emailRegex.test(email)) {
     return res.status(400).json({ message: "Invalid email format." });
   }
+
+  // Students book seats with this, so it cannot be skipped.
+  const isStudent = !role || role === "STUDENT";
+  if (isStudent && !/^\d{4,15}$/.test(String(rollNo || "").trim())) {
+    return res
+      .status(400)
+      .json({ message: "Enrolment number is required and must be digits only." });
+  }
+
   next();
 }
 

@@ -9,8 +9,10 @@
 // Pass `tx` when you are already inside a transaction so the message is only
 // saved if the rest of the work succeeds.
 
+const { tellUser } = require("./realtime");
+
 async function notify(db, { userID, type, message }) {
-  return db.notifications.create({
+  const saved = await db.notifications.create({
     data: {
       userID,
       type,
@@ -19,6 +21,9 @@ async function notify(db, { userID, type, message }) {
       isRead: false,
     },
   });
+
+  tellUser(userID, "notification:new", saved);
+  return saved;
 }
 
 const messages = {

@@ -168,6 +168,10 @@ model SeatBookings {
   endTime   DateTime
   status    BookingStatus @default(BOOKED)
   qrCheckIn Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  approvedAt   DateTime?
+  expiresAt    DateTime?
+  cancelReason String?
 
   user Users @relation(fields: [userID], references: [userID])
   seat Seats @relation(fields: [seatID], references: [seatID])

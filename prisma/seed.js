@@ -2,6 +2,7 @@
 // Run with: node prisma/seed.js
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
+const { buildSeats } = require("./seedSeats");
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -582,16 +583,8 @@ async function seed() {
 
     console.log("📦 Book copies created.");
 
-    // 5) Seed Seats (20)
-    const seatsData = [];
-    for (let i = 1; i <= 20; i++) {
-      seatsData.push({
-        label: `Seat-${i}`,
-        location: "Reading Hall",
-        type: i % 5 === 0 ? "Accessible" : "Regular",
-      });
-    }
-    await prisma.seats.createMany({ data: seatsData });
+    // 5) Seed Seats
+    await prisma.seats.createMany({ data: buildSeats() });
     console.log("💺 Seats inserted.");
 
     // 6) Seed Cabins

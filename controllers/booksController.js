@@ -83,8 +83,9 @@ async function getAllBooks(req, res) {
       skip: (pageNum - 1) * limitNum,
       take: limitNum,
       include: {
-        bookCopies: true,
-        reservations: true,
+        // Shelf location is the only per-copy detail the list needs; full copy
+        // records and reservations are fetched when a book is opened.
+        bookCopies: { select: { bookCopyID: true, barcode: true, shelf: true, status: true } },
       },
     });
 
